@@ -175,6 +175,7 @@ export class AsciiRenderer {
     this.gl = gl;
     this.settings = { ...DEFAULTS };
     this.source = null;
+    this.fill = false;    // true (wallpapers): cover the whole canvas, cutting characters off at the edges
     this.progs = {
       grid: this._program(GRID_FRAG), glyph: this._program(GLYPH_FRAG),
       blur: this._program(BLUR_FRAG), comp: this._program(COMPOSITE_FRAG),
@@ -301,7 +302,19 @@ export class AsciiRenderer {
   // Character grid that fits the canvas right now, and a char -> index map for direct mode.
   gridSize() {
     this._buildAtlas();
-    return [Math.max(1, Math.floor(this.canvas.width / this.cellW)), Math.max(1, Math.floor(this.canvas.height / this.cellH))];
+    const fit = this.fill ? Math.ceil : Math.floor;
+    return [Math.max(1, fit(this.canvas.width / this.cellW)), Math.max(1, fit(this.canvas.height / this.cellH))];
+  }
+  // Left and bottom edge of the grid in canvas pixels. Filling keeps the bottom row whole
+  // (it's the ground in most scenes) and cuts the top row instead.
+  _origin(cols, rows) {
+    return [Math.floor((this.canvas.width - cols * this.cellW) / 2),
+      this.fill ? 0 : Math.floor((this.canvas.height - rows * this.cellH) / 2)];
+  }
+  // canvas pixels (y down) -> character cell, fractional
+  toCell(x, y) {
+    const [cols, rows] = this.gridSize(), [left, bottom] = this._origin(cols, rows);
+    return [(x - left) / this.cellW, (y - (this.canvas.height - bottom - rows * this.cellH)) / this.cellH];
   }
   charMap() { this._buildAtlas(); return this.charIndex; }
 
@@ -317,7 +330,7 @@ export class AsciiRenderer {
     const W = this.canvas.width, H = this.canvas.height;
     this._buildAtlas();
     const cw = this.cellW, ch = this.cellH;
-    const cols = Math.max(1, Math.floor(W / cw)), rows = Math.max(1, Math.floor(H / ch));
+    const [cols, rows] = this.gridSize();
     const direct = this._directBuf;
     const rain = s.mode === "rain" && !direct;
     gl.bindVertexArray(this.vao);
@@ -380,7 +393,7 @@ export class AsciiRenderer {
     gl.uniform1i(P.loc.uGridTex, 0); gl.uniform1i(P.loc.uAtlas, 1); gl.uniform1i(P.loc.uLut, 2);
     gl.uniform2i(P.loc.uGridSize, cols, rows);
     gl.uniform2i(P.loc.uCell, cw, ch);
-    gl.uniform2f(P.loc.uOrigin, Math.floor((W - cols * cw) / 2), Math.floor((H - rows * ch) / 2));
+    gl.uniform2f(P.loc.uOrigin, ...this._origin(cols, rows));
     gl.uniform1f(P.loc.uEdgeBase, this.ramp.length);
     gl.uniform1f(P.loc.uContrast, rain ? 1 : s.contrast);
     gl.uniform1f(P.loc.uGamma, rain ? 1 : s.gamma);

@@ -11,6 +11,7 @@ const q = new URLSearchParams(location.search);
 const canvas = document.getElementById("out");
 const dpr = window.devicePixelRatio || 1;
 const r = new AsciiRenderer(canvas);
+r.fill = true;                                       // right to the edges, no blank strip
 const S = r.settings;
 let fps = Math.min(60, Math.max(1, Number(q.get("fps")) || 30));
 let paused = false;
@@ -88,9 +89,7 @@ if (window.liveBridge) {
   window.liveBridge.onPointer(({ x, y }) => {
     window.lastPointer = { x, y };          // handy for checking it works
     if (!scene || !sized) return;          // not measured yet
-    const [cols, rows] = r.gridSize();
-    const ox = Math.floor((canvas.width - cols * r.cellW) / 2), oy = Math.floor((canvas.height - rows * r.cellH) / 2);
-    const cx = (x * dpr - ox) / r.cellW, cy = (y * dpr - oy) / r.cellH;
+    const [cx, cy] = r.toCell(x * dpr, y * dpr);
     stones.pointer(cx, cy, "move");
     scene.pointer(cx, cy, "move");
   });

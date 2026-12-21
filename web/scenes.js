@@ -138,6 +138,10 @@ class Water {
         G.b[i] = 255 * (0.85 * tb * light + (0.55 + 0.25 * tb) * foam);
       }
     }
+    // the simulation leaves the outermost cells still, so they repeat their neighbours
+    const copy = (to, from) => { G.r[to] = G.r[from]; G.g[to] = G.g[from]; G.b[to] = G.b[from]; };
+    for (let x = 0; x < cols; x++) { copy(x, x + cols); copy((rows - 1) * cols + x, (rows - 2) * cols + x); }
+    for (let y = 0; y < rows; y++) { copy(y * cols, y * cols + 1); copy(y * cols + cols - 1, y * cols + cols - 2); }
   }
 }
 
@@ -617,11 +621,21 @@ class Tree {
     // the snowy clearing round the base: fixed, so worked out once
     this.ground = [];
     const floorY = H + 2.5;
+    // a fainter snowfield behind it, out to the sides and down to the bottom of the screen
+    const horizon = Math.max(0, Math.round(this.top + (floorY - R * 1.4 * TILT) / ASPECT));
+    const field = new Float32Array(cols * rows);
+    for (let y = horizon; y < rows; y++) for (let x = 0; x < cols; x++) {
+      if (hash(x * 1.7, y * 2.3) < 0.35) continue;
+      const n = hash(x * 3.1, y * 5.7), b = 0.34 * smooth((y - horizon + 1) / 6) * (0.6 + 0.4 * n);
+      field[y * cols + x] = b;
+      this.ground.push([x, y, n > 0.95 ? "*" : n > 0.8 ? "+" : n > 0.4 ? "-" : ".", b]);
+    }
     for (let z = -R * 1.4; z <= R * 1.4; z += 1.7) for (let x = -R * 1.7; x <= R * 1.7; x += 1) {
       const e = Math.hypot(x / (R * 1.6), z / (R * 1.35));
       if (e > 1.05 || hash(x * 1.3, z * 2.9) < 0.12) continue;
       const row = Math.round(this.top + (floorY + z * TILT) / ASPECT), col = Math.round(this.cx + x);
       const n = hash(x * 3.1, z * 1.7), b = (1 - smooth((e - 0.65) / 0.43)) * (0.6 + 0.4 * n);
+      if (col < 0 || row < 0 || col >= cols || row >= rows || b * 0.95 <= field[row * cols + col]) continue;
       this.ground.push([col, row, n > 0.95 ? "*" : n > 0.8 ? "+" : n > 0.4 ? "-" : ".", b * 0.95]);
     }
     this.snow = Array.from({ length: clamp(Math.round((cols * rows) / 140), 40, 420) }, () => ({ x: rand(0, cols), y: rand(0, rows), z: Math.random() }));

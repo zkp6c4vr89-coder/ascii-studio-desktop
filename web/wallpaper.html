@@ -25,6 +25,7 @@
     const num = (k, d) => (q.has(k) ? parseFloat(q.get(k)) : d);
     const canvas = document.getElementById("out");
     const r = new AsciiRenderer(canvas);
+    r.fill = true;                                   // right to the edges, no blank strip
     const S = r.settings;
     const dpr = window.devicePixelRatio || 1;
     const src = q.get("src");
